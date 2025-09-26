@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "enso-py"
+version = "0.0.1"
+description = "enso python sdk"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "requests>=2.32.5",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["enso-py*"]

@@ -1,0 +1,66 @@
+name: Auto tag from pyproject.toml version
+
+on:
+  push:
+    branches: [ "master" ]   # 필요시 release/* 등 추가
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python (for tomllib)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read version (and name) from pyproject.toml
+        id: ver
+        run: |
+          python - <<'PY'
+          import os, pathlib, tomllib
+
+          data = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          proj = data.get("project", {})
+          ver = proj.get("version", "")
+          name = proj.get("name", "")
+          if not ver:
+              raise SystemExit("version not found in pyproject.toml")
+
+          # GitHub Actions output (new way)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as gh:
+              gh.write(f"pkg_ver={ver}\n")
+              gh.write(f"pkg_name={name}\n")
+
+          print(f"version={ver}")
+          print(f"name={name}")
+          PY
+
+      - name: Check if tag exists
+        id: exist
+        run: |
+          git fetch --tags
+          if git rev-parse "refs/tags/${{ steps.ver.outputs.pkg_ver }}" >/dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create & push tag (if missing)
+        if: steps.exist.outputs.exists == 'false'
+        run: |
+          TAG=${{ steps.ver.outputs.pkg_ver }}
+          NAME=${{ steps.ver.outputs.pkg_name }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release ${NAME:-package} $TAG"
+          git push origin "$TAG"
+
+      - name: Done
+        run: echo "Tag workflow finished."
